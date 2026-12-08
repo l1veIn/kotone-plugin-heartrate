@@ -1,0 +1,25 @@
+{
+  "name": "@kotone-plugins/heartrate",
+  "version": "0.2.0",
+  "description": "双通道实时心率感应（Windows 原生低功耗蓝牙心率带 GATT 0x180D/0x2A37 与本机 HTTP 接收），追踪心率区间、骤升波动与持续高心率",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/l1veIn/kotone-plugin-heartrate.git"
+  },
+  "kotone": {
+    "id": "heartrate",
+    "command": "kotone-plugin-heartrate.exe",
+    "args": []
+  },
+  "files": [
+    "plugin.toml",
+    "README.md",
+    "LICENSE",
+    "messages",
+    "skills",
+    "automations",
+    "app",
+    "kotone-plugin-heartrate.exe"
+  ]
+}

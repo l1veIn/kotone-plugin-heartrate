@@ -1,0 +1,938 @@
+<!doctype html>
+<html lang="zh-CN" data-display="fullscreen">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>心率感应</title>
+<style>
+:root {
+  --bg: var(--color-background-primary, #ffffff);
+  --bg2: var(--color-background-secondary, #f4f5f7);
+  --bg3: var(--color-background-tertiary, #e9ebef);
+  --text: var(--color-text-primary, #16181d);
+  --muted: var(--color-text-secondary, #5f6672);
+  --faint: var(--color-text-tertiary, #8a909b);
+  --border: var(--color-border-primary, #e2e5ea);
+  --ring: var(--color-ring-primary, #e04f6d);
+  --ok: var(--color-text-success, #1f8a4c);
+  --ok-bg: rgba(31, 138, 76, 0.12);
+  --focus: #2c7be5;
+  --focus-bg: rgba(44, 123, 229, 0.12);
+  --warn: #c46d00;
+  --warn-bg: rgba(230, 145, 0, 0.14);
+  --danger: var(--color-text-danger, #c93448);
+  --danger-bg: rgba(201, 52, 72, 0.12);
+  --accent: #e04f6d;
+  --accent-text: #ffffff;
+  --radius: var(--border-radius-md, 8px);
+  --radius-lg: var(--border-radius-lg, 12px);
+  --font: var(--font-sans, system-ui, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif);
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --sm: var(--font-text-sm-size, 13px);
+  --md: var(--font-text-md-size, 14px);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: var(--color-background-primary, #16181d);
+  --bg2: var(--color-background-secondary, #1f2228);
+  --bg3: var(--color-background-tertiary, #2a2e36);
+  --text: var(--color-text-primary, #eceef2);
+  --muted: var(--color-text-secondary, #a4abb6);
+  --faint: var(--color-text-tertiary, #7b828d);
+  --border: var(--color-border-primary, #30343c);
+  --ring: var(--color-ring-primary, #ff6b88);
+  --ok: var(--color-text-success, #5fd08f);
+  --ok-bg: rgba(95, 208, 143, 0.14);
+  --focus: #6ca8ff;
+  --focus-bg: rgba(108, 168, 255, 0.15);
+  --warn: #f4b740;
+  --warn-bg: rgba(244, 183, 64, 0.15);
+  --danger: var(--color-text-danger, #ff7085);
+  --danger-bg: rgba(255, 112, 133, 0.16);
+  --accent: #e55674;
+  --accent-text: #ffffff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: var(--md)/1.5 var(--font); }
+body { padding: 16px 18px 22px; max-width: 920px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--ring); outline-offset: 2px;
+}
+header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+h1 { font-size: 17px; font-weight: 600; margin: 0; }
+.ver { color: var(--faint); font-size: 12px; }
+.spacer { flex: 1; }
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: var(--bg2); color: var(--muted);
+}
+.badge.ok { background: var(--ok-bg); color: var(--ok); }
+.badge.focused { background: var(--focus-bg); color: var(--focus); }
+.badge.warn { background: var(--warn-bg); color: var(--warn); }
+.badge.danger { background: var(--danger-bg); color: var(--danger); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.btn {
+  border: 1px solid var(--border); background: var(--bg);
+  padding: 5px 12px; border-radius: var(--radius); cursor: pointer; font-size: var(--sm);
+  transition: background 0.12s ease; white-space: nowrap;
+}
+.btn:hover:not(:disabled) { background: var(--bg2); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn.primary {
+  background: var(--accent); color: var(--accent-text); border-color: transparent; font-weight: 600;
+}
+.btn.primary:hover:not(:disabled) { filter: brightness(1.06); background: var(--accent); }
+.btn.sm { padding: 4px 10px; font-size: 12px; }
+.guide-card {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  padding: 10px 14px; margin-bottom: 12px;
+}
+.guide-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.guide-title { font-size: 13px; font-weight: 600; }
+.guide-toggle {
+  border: 1px solid var(--border); background: var(--bg); color: var(--muted);
+  padding: 2px 9px; border-radius: 999px; font-size: 12px; cursor: pointer;
+}
+.guide-toggle:hover { background: var(--bg3); color: var(--text); }
+.guide-steps {
+  margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px;
+  font-size: var(--sm); color: var(--muted); line-height: 1.5;
+}
+.guide-steps li strong { color: var(--text); }
+.hero {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  padding: 14px 16px; margin-bottom: 12px;
+  display: grid; grid-template-columns: minmax(190px, 240px) minmax(0, 1fr); gap: 16px; align-items: center;
+}
+@media (max-width: 640px) { .hero { grid-template-columns: 1fr; } }
+.bpm-panel { display: flex; flex-direction: column; gap: 6px; }
+.bpm-row { display: flex; align-items: baseline; gap: 8px; }
+.bpm-value {
+  font-size: 46px; font-weight: 800; line-height: 1.05;
+  font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+}
+.bpm-value.calm { color: var(--ok); }
+.bpm-value.focused { color: var(--focus); }
+.bpm-value.adrenaline { color: var(--warn); }
+.bpm-value.high { color: var(--danger); }
+.bpm-unit { font-size: 14px; font-weight: 600; color: var(--muted); }
+.bpm-sub { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.spark-wrap { display: flex; flex-direction: column; gap: 6px; }
+.spark-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12px; color: var(--muted);
+}
+.spark-box {
+  width: 100%; height: 96px; background: var(--bg);
+  border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+}
+.spark-box svg { width: 100%; height: 100%; display: block; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+@media (max-width: 640px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stat {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  padding: 10px 12px;
+}
+.stat-label { font-size: 12px; color: var(--muted); }
+.stat-val { font-size: 18px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.stat-val.sm { font-size: 13px; font-weight: 600; line-height: 1.5; word-break: break-word; }
+.stat-val.warn { color: var(--warn); }
+.stat-val.danger { color: var(--danger); }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+@media (max-width: 680px) { .grid-2 { grid-template-columns: 1fr; } }
+.panel {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
+}
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.panel-title { font-size: 14px; font-weight: 600; }
+.row-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.input {
+  border: 1px solid var(--border); background: var(--bg); border-radius: var(--radius);
+  padding: 5px 9px; font-size: var(--sm); width: 92px; font-variant-numeric: tabular-nums;
+}
+.dev-list { display: flex; flex-direction: column; gap: 8px; }
+.dev-item {
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.dev-meta { display: flex; flex-direction: column; min-width: 0; }
+.dev-name { font-size: var(--sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dev-sub { font-size: 11px; color: var(--faint); font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kv { font-size: var(--sm); color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+.kv code {
+  font-family: var(--mono); font-size: 12px; background: var(--bg);
+  border: 1px solid var(--border); padding: 2px 6px; border-radius: 5px; color: var(--text);
+}
+.err-banner {
+  background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger);
+  border-radius: var(--radius); padding: 8px 12px; font-size: var(--sm); margin-bottom: 12px;
+}
+.empty {
+  color: var(--muted); font-size: var(--sm); padding: 12px 0; text-align: center;
+}
+.toast { font-size: 12px; color: var(--muted); margin-top: 8px; min-height: 18px; }
+.toast.error { color: var(--danger); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script id="i18n-en" type="application/json">{{EN_MESSAGES}}</script>
+<script>
+"use strict";
+(function () {
+  var VERSION = "{{VERSION}}";
+  var PROTOCOL = "2026-01-26";
+  var EN_MESSAGES = {};
+  try {
+    EN_MESSAGES = JSON.parse(document.getElementById("i18n-en").textContent || "{}");
+  } catch (_) {}
+
+  var lang = "zh";
+  function t(key) {
+    if (lang === "en" && EN_MESSAGES[key]) return EN_MESSAGES[key];
+    return key;
+  }
+
+  var nextId = 1;
+  var pending = {};
+  function sendMsg(msg) { window.parent.postMessage(msg, "*"); }
+  function request(method, params, timeoutMs) {
+    var id = nextId++;
+    sendMsg({ jsonrpc: "2.0", id: id, method: method, params: params || {} });
+    return new Promise(function (resolve, reject) {
+      pending[id] = { resolve: resolve, reject: reject };
+      setTimeout(function () {
+        if (pending[id]) { delete pending[id]; reject(new Error("timeout: " + method)); }
+      }, timeoutMs || 15000);
+    });
+  }
+  function notify(method, params) { sendMsg({ jsonrpc: "2.0", method: method, params: params || {} }); }
+  function respond(id, result) { sendMsg({ jsonrpc: "2.0", id: id, result: result }); }
+
+  var handlers = {};
+  window.addEventListener("message", function (event) {
+    if (event.source !== window.parent) return;
+    var m = event.data;
+    if (!m || m.jsonrpc !== "2.0") return;
+    if (m.method === undefined && m.id !== undefined) {
+      var p = pending[m.id];
+      if (!p) return;
+      delete pending[m.id];
+      if (m.error) p.reject(new Error(m.error.message || "error"));
+      else p.resolve(m.result);
+      return;
+    }
+    if (typeof m.method !== "string") return;
+    var handler = handlers[m.method];
+    var result = handler ? handler(m.params || {}) : undefined;
+    if (m.id !== undefined) {
+      if (handler || m.method === "ping") respond(m.id, result || {});
+      else sendMsg({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "Method not found" } });
+    }
+  });
+
+  function resultText(result) {
+    var block = (result && result.content || []).filter(function (c) { return c.type === "text"; })[0];
+    return block ? String(block.text) : "";
+  }
+  function callTool(name, args) {
+    return request("tools/call", { name: name, arguments: args || {} }).then(function (result) {
+      if (result && result.isError) throw new Error(resultText(result) || "tool error");
+      return result;
+    });
+  }
+
+  var context = {};
+  function applyContext(patch) {
+    if (!patch) return;
+    for (var k in patch) context[k] = patch[k];
+    var html = document.documentElement;
+    if (patch.theme === "dark" || patch.theme === "light") {
+      html.dataset.theme = patch.theme;
+      html.style.colorScheme = patch.theme;
+    }
+    var vars = patch.styles && patch.styles.variables;
+    if (vars) for (var name in vars) if (vars[name]) html.style.setProperty(name, vars[name]);
+    if (patch.locale) {
+      lang = /^en\b/i.test(patch.locale) ? "en" : "zh";
+      html.lang = lang === "en" ? "en" : "zh-CN";
+    }
+    if (patch.displayMode) html.dataset.display = patch.displayMode;
+  }
+
+  var lastW = 0, lastH = 0, scheduled = false;
+  function reportSize() {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(function () {
+      scheduled = false;
+      var html = document.documentElement;
+      var saved = html.style.height;
+      html.style.height = "max-content";
+      var h = Math.ceil(html.getBoundingClientRect().height);
+      html.style.height = saved;
+      var w = Math.ceil(window.innerWidth);
+      if (w !== lastW || h !== lastH) {
+        lastW = w; lastH = h;
+        notify("ui/notifications/size-changed", { width: w, height: h });
+      }
+    });
+  }
+
+  function el(tag, props, children) {
+    var node = document.createElement(tag);
+    if (props) for (var k in props) {
+      if (k === "text") node.textContent = props[k];
+      else if (k === "class") node.className = props[k];
+      else if (k === "value") node.value = props[k];
+      else if (k === "checked") node.checked = Boolean(props[k]);
+      else if (k.slice(0, 2) === "on") node.addEventListener(k.slice(2), props[k]);
+      else if (props[k] !== null && props[k] !== undefined) node.setAttribute(k, props[k]);
+    }
+    (children || []).forEach(function (c) { if (c) node.appendChild(c); });
+    return node;
+  }
+
+  function svgEl(tag, attrs) {
+    var node = document.createElementNS("http" + "://www.w3.org/2000/svg", tag);
+    if (attrs) for (var k in attrs) {
+      if (attrs[k] !== null && attrs[k] !== undefined) node.setAttribute(k, String(attrs[k]));
+    }
+    return node;
+  }
+
+  var ui = {
+    status: {
+      connected: false,
+      source: null,
+      deviceName: null,
+      bpm: null,
+      baselineBpm: 72,
+      delta10s: 0,
+      zone: "unknown",
+      highDurationSeconds: 0,
+      lastSampleAt: null,
+      httpEndpoint: null,
+      lastError: null,
+      boundDeviceId: "",
+      autoConnect: true,
+      httpEnabled: true,
+      httpPort: 17830,
+      httpTokenConfigured: false,
+      spikeDeltaThreshold: 15,
+      highBpmThreshold: 125,
+      highSustainedSeconds: 15,
+      history: [],
+      scannedDevices: []
+    },
+    baselineInput: "72",
+    busy: "",
+    toast: "",
+    toastErr: false,
+    guideOpen: true,
+    guideToggled: false,
+    lastStructuralSnapshot: "",
+    isRendering: false,
+    isPolling: false,
+    pollTimer: null
+  };
+
+  var root = document.getElementById("app");
+
+  function isEditingField() {
+    var active = document.activeElement;
+    if (!active || !root.contains(active)) return false;
+    return active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT";
+  }
+
+  function formatTime(iso) {
+    if (!iso) return "—";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    var pad = function (n) { return n < 10 ? "0" + n : String(n); };
+    return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+  }
+
+  function zoneInfo(zone) {
+    switch (zone) {
+      case "calm": return { label: t("平静"), badge: "badge ok", textCls: "calm" };
+      case "focused": return { label: t("专注"), badge: "badge focused", textCls: "focused" };
+      case "adrenaline": return { label: t("肾上腺素"), badge: "badge warn", textCls: "adrenaline" };
+      case "high": return { label: t("高心率"), badge: "badge danger", textCls: "high" };
+      default: return { label: t("等待信号"), badge: "badge", textCls: "" };
+    }
+  }
+
+  function formatDelta(val) {
+    var n = Number(val || 0);
+    return (n >= 0 ? "+" : "") + n + " BPM";
+  }
+
+  function displayEndpoint(ep) {
+    if (!ep) return t("未启用");
+    return String(ep).replace(/^https?:\/\//i, "");
+  }
+
+  function computeSparkGeometry(history, baselineBpm, highThreshold) {
+    var pts = Array.isArray(history) ? history : [];
+    var W = 400, H = 96, padY = 10;
+    if (!pts.length) {
+      return {
+        pointsAttr: "",
+        areaAttr: "",
+        thresholdY: 28,
+        minLabel: "—",
+        maxLabel: "—",
+        count: 0
+      };
+    }
+    var values = pts.map(function (p) { return Number(p.bpm || 0); });
+    var minV = Math.min.apply(null, values);
+    var maxV = Math.max.apply(null, values);
+    var lo = Math.min(minV, Number(baselineBpm || 72) - 5);
+    var hi = Math.max(maxV, Number(highThreshold || 125) + 5);
+    if (hi - lo < 20) { lo = Math.max(30, lo - 10); hi = lo + 25; }
+
+    var toY = function (v) {
+      var ratio = (v - lo) / (hi - lo);
+      return (H - padY) - ratio * (H - padY * 2);
+    };
+
+    var coords = [];
+    for (var i = 0; i < pts.length; i++) {
+      var x = pts.length === 1 ? W : (i / (pts.length - 1)) * W;
+      var y = toY(values[i]);
+      coords.push(x.toFixed(1) + "," + y.toFixed(1));
+    }
+    var lineAttr = coords.join(" ");
+    var areaAttr = "M0," + H + " L" + coords.join(" L") + " L" + W + "," + H + " Z";
+    var threshY = Math.max(4, Math.min(H - 4, toY(Number(highThreshold || 125))));
+
+    return {
+      pointsAttr: lineAttr,
+      areaAttr: areaAttr,
+      thresholdY: threshY.toFixed(1),
+      minLabel: minV + " BPM",
+      maxLabel: maxV + " BPM",
+      count: pts.length
+    };
+  }
+
+  function buildStructuralSnapshot() {
+    var s = ui.status;
+    var devs = Array.isArray(s.scannedDevices) ? s.scannedDevices : [];
+    return JSON.stringify({
+      lang: lang,
+      guideOpen: ui.guideOpen,
+      busy: ui.busy,
+      toast: ui.toast,
+      toastErr: ui.toastErr,
+      connected: Boolean(s.connected),
+      source: s.source || null,
+      deviceName: s.deviceName || null,
+      boundDeviceId: s.boundDeviceId || "",
+      httpEndpoint: s.httpEndpoint || null,
+      httpEnabled: Boolean(s.httpEnabled),
+      httpTokenConfigured: Boolean(s.httpTokenConfigured),
+      lastError: s.lastError || null,
+      devices: devs.map(function (d) {
+        return [d.deviceId, d.name, d.address, Boolean(d.paired)];
+      })
+    });
+  }
+
+  function updateLiveTelemetryInPlace() {
+    var s = ui.status;
+    var z = zoneInfo(s.zone);
+
+    var bpmEl = document.getElementById("bpm-value");
+    if (bpmEl) {
+      bpmEl.textContent = (s.bpm !== null && s.bpm !== undefined) ? String(s.bpm) : "--";
+      bpmEl.className = "bpm-value" + (z.textCls ? " " + z.textCls : "");
+    }
+
+    var zoneBadge = document.getElementById("zone-badge");
+    if (zoneBadge) zoneBadge.className = z.badge;
+    var zoneText = document.getElementById("zone-badge-text");
+    if (zoneText) zoneText.textContent = z.label;
+
+    var elDelta = document.getElementById("stat-delta");
+    if (elDelta) {
+      elDelta.textContent = formatDelta(s.delta10s);
+      elDelta.className = "stat-val" + (Number(s.delta10s || 0) >= Number(s.spikeDeltaThreshold || 15) ? " warn" : "");
+    }
+    var elBaseline = document.getElementById("stat-baseline");
+    if (elBaseline) elBaseline.textContent = (s.baselineBpm || 72) + " BPM";
+
+    var elHigh = document.getElementById("stat-high-dur");
+    if (elHigh) {
+      var hd = Number(s.highDurationSeconds || 0);
+      elHigh.textContent = hd + "s";
+      elHigh.className = "stat-val" + (hd >= Number(s.highSustainedSeconds || 15) ? " danger" : (hd > 0 ? " warn" : ""));
+    }
+
+    var elSample = document.getElementById("stat-last-sample");
+    if (elSample) elSample.textContent = formatTime(s.lastSampleAt);
+
+    var geom = computeSparkGeometry(s.history, s.baselineBpm, s.highBpmThreshold);
+    var sparkLine = document.getElementById("sparkline-line");
+    if (sparkLine) sparkLine.setAttribute("points", geom.pointsAttr);
+    var sparkArea = document.getElementById("sparkline-area");
+    if (sparkArea) sparkArea.setAttribute("d", geom.areaAttr);
+    var sparkThresh = document.getElementById("sparkline-thresh");
+    if (sparkThresh) {
+      sparkThresh.setAttribute("y1", geom.thresholdY);
+      sparkThresh.setAttribute("y2", geom.thresholdY);
+    }
+    var sparkRange = document.getElementById("sparkline-range");
+    if (sparkRange) {
+      sparkRange.textContent = geom.count
+        ? (t("区间") + " " + geom.minLabel + " – " + geom.maxLabel + " (" + geom.count + ")")
+        : t("等待波形样本");
+    }
+  }
+
+  function setToast(msg, isErr) {
+    ui.toast = msg || "";
+    ui.toastErr = Boolean(isErr);
+    render();
+  }
+
+  function applyStatusResponse(res, isPoll) {
+    var nextStatus = (res && res.structuredContent) ? res.structuredContent : ui.status;
+    ui.status = nextStatus;
+
+    if (!isEditingField() && nextStatus.baselineBpm) {
+      ui.baselineInput = String(nextStatus.baselineBpm);
+    }
+
+    if (!ui.guideToggled) {
+      ui.guideOpen = !(nextStatus.connected || (nextStatus.bpm !== null && nextStatus.bpm !== undefined));
+    }
+
+    if (isPoll && isEditingField()) {
+      updateLiveTelemetryInPlace();
+      return;
+    }
+
+    var nextStruct = buildStructuralSnapshot();
+    if (isPoll && nextStruct === ui.lastStructuralSnapshot) {
+      updateLiveTelemetryInPlace();
+      return;
+    }
+    render();
+  }
+
+  function refreshStatus(isPoll) {
+    if (isPoll && ui.isPolling) return Promise.resolve();
+    if (isPoll) ui.isPolling = true;
+    return callTool("heartrate.status", {}).then(function (res) {
+      if (isPoll) ui.isPolling = false;
+      applyStatusResponse(res, isPoll);
+    }, function (err) {
+      if (isPoll) ui.isPolling = false;
+      if (isPoll && isEditingField()) return;
+      setToast(err.message, true);
+    });
+  }
+
+  function handleScan() {
+    ui.busy = "scan";
+    ui.toast = "";
+    ui.toastErr = false;
+    render();
+    callTool("heartrate.scan", { durationMs: 3000 }).then(function (res) {
+      ui.busy = "";
+      ui.toast = resultText(res) || t("扫描完成");
+      ui.toastErr = false;
+      applyStatusResponse(res, false);
+    }, function (err) {
+      ui.busy = "";
+      setToast(err.message, true);
+    });
+  }
+
+  function handleConnect(deviceId) {
+    ui.busy = "connect:" + deviceId;
+    ui.toast = "";
+    ui.toastErr = false;
+    render();
+    callTool("heartrate.connect", { deviceId: deviceId }).then(function (res) {
+      ui.busy = "";
+      ui.toast = resultText(res) || t("已发起连接");
+      ui.toastErr = false;
+      applyStatusResponse(res, false);
+    }, function (err) {
+      ui.busy = "";
+      setToast(err.message, true);
+    });
+  }
+
+  function handleDisconnect() {
+    ui.busy = "disconnect";
+    ui.toast = "";
+    ui.toastErr = false;
+    render();
+    callTool("heartrate.disconnect", {}).then(function (res) {
+      ui.busy = "";
+      ui.toast = resultText(res) || t("已断开连接");
+      ui.toastErr = false;
+      applyStatusResponse(res, false);
+    }, function (err) {
+      ui.busy = "";
+      setToast(err.message, true);
+    });
+  }
+
+  function handleSetBaseline(explicit) {
+    var args = {};
+    if (explicit !== null) {
+      var val = parseInt(String(ui.baselineInput || "").trim(), 10);
+      if (isNaN(val) || val < 40 || val > 130) {
+        setToast(t("静息基线心率需为 40 到 130 之间的整数"), true);
+        return;
+      }
+      args.bpm = val;
+    }
+    ui.busy = "baseline";
+    ui.toast = "";
+    ui.toastErr = false;
+    render();
+    callTool("heartrate.set_baseline", args).then(function (res) {
+      ui.busy = "";
+      ui.toast = resultText(res) || t("基线已更新");
+      ui.toastErr = false;
+      applyStatusResponse(res, false);
+    }, function (err) {
+      ui.busy = "";
+      setToast(err.message, true);
+    });
+  }
+
+  function openSettings() {
+    request("ui/open-link", { url: "ui://kotone/heartrate/settings" }).catch(function () {
+      setToast(t("请前往插件的「设置」分页调整绑定蓝牙设备、本机 HTTP 端口、访问令牌与心率区间阈值。"), false);
+    });
+  }
+
+  function buildSparklineSvg(s) {
+    var geom = computeSparkGeometry(s.history, s.baselineBpm, s.highBpmThreshold);
+    var svg = svgEl("svg", { viewBox: "0 0 400 96", preserveAspectRatio: "none" });
+    svg.appendChild(svgEl("line", {
+      id: "sparkline-thresh",
+      x1: "0", x2: "400",
+      y1: geom.thresholdY, y2: geom.thresholdY,
+      stroke: "var(--danger)", "stroke-width": "1", "stroke-dasharray": "4 4", opacity: "0.55"
+    }));
+    svg.appendChild(svgEl("path", {
+      id: "sparkline-area",
+      d: geom.areaAttr,
+      fill: "var(--accent)", opacity: "0.14"
+    }));
+    svg.appendChild(svgEl("polyline", {
+      id: "sparkline-line",
+      fill: "none",
+      stroke: "var(--accent)",
+      "stroke-width": "2.4",
+      "stroke-linejoin": "round",
+      "stroke-linecap": "round",
+      points: geom.pointsAttr
+    }));
+    return { svg: svg, geom: geom };
+  }
+
+  function render() {
+    if (ui.isRendering) return;
+    ui.isRendering = true;
+    try {
+      var s = ui.status;
+      var z = zoneInfo(s.zone);
+      var devs = Array.isArray(s.scannedDevices) ? s.scannedDevices : [];
+      ui.lastStructuralSnapshot = buildStructuralSnapshot();
+
+      var activeElem = document.activeElement;
+      var focusId = activeElem && activeElem.id ? activeElem.id : "";
+      root.textContent = "";
+
+      var connCls = s.connected ? "badge ok" : "badge";
+      var connText = s.connected
+        ? (t("已连接") + (s.source ? " · " + s.source : ""))
+        : t("待机中");
+
+      root.appendChild(el("header", null, [
+        el("h1", { text: t("心率感应") }),
+        el("span", { id: "conn-badge", class: connCls }, [
+          el("span", { class: "dot" }),
+          el("span", { text: connText })
+        ]),
+        el("span", { class: "ver", text: "v" + VERSION }),
+        el("span", { class: "spacer" }),
+        el("button", {
+          id: "btn-scan",
+          type: "button",
+          class: "btn primary",
+          text: ui.busy === "scan" ? t("扫描中…") : t("扫描蓝牙"),
+          disabled: ui.busy === "scan" ? "disabled" : null,
+          onclick: handleScan
+        }),
+        el("button", {
+          id: "btn-settings",
+          type: "button",
+          class: "btn",
+          text: t("插件设置"),
+          onclick: openSettings
+        })
+      ]));
+
+      if (s.lastError) {
+        root.appendChild(el("div", { class: "err-banner", text: t("异常提示") + "：" + s.lastError }));
+      }
+
+      root.appendChild(el("div", { class: "guide-card" }, [
+        el("div", { class: "guide-head" }, [
+          el("span", { class: "guide-title", text: t("使用引导") }),
+          el("button", {
+            type: "button",
+            class: "guide-toggle",
+            text: ui.guideOpen ? t("收起引导") : t("展开引导"),
+            onclick: function () {
+              ui.guideToggled = true;
+              ui.guideOpen = !ui.guideOpen;
+              render();
+            }
+          })
+        ]),
+        ui.guideOpen ? el("ul", { class: "guide-steps" }, [
+          el("li", null, [
+            el("strong", { text: t("1. 低功耗蓝牙心率带 / 手表") + "：" }),
+            document.createTextNode(t("佩戴支持标准蓝牙心率服务（0x180D / 0x2A37）的设备后，点击右上角「扫描蓝牙」并在下方列表点击连接。"))
+          ]),
+          el("li", null, [
+            el("strong", { text: t("2. Apple Watch / 手机转发（本机 HTTP）") + "：" }),
+            document.createTextNode(t("向本机地址 POST /bpm 发送 {\"bpm\": 115, \"source\": \"apple-watch\"} 或纯数字即可实时接入，无需蓝牙适配器。"))
+          ]),
+          el("li", null, [
+            el("strong", { text: t("3. 基线校准与自动化提醒") + "：" }),
+            document.createTextNode(t("平静状态下点击「使用当前校准」设定静息基线；可在「自动化」页按需开启高心率或骤升提醒。"))
+          ])
+        ]) : null
+      ]));
+
+      var sparkBuilt = buildSparklineSvg(s);
+      root.appendChild(el("div", { class: "hero" }, [
+        el("div", { class: "bpm-panel" }, [
+          el("div", { class: "bpm-row" }, [
+            el("span", {
+              id: "bpm-value",
+              class: "bpm-value" + (z.textCls ? " " + z.textCls : ""),
+              text: (s.bpm !== null && s.bpm !== undefined) ? String(s.bpm) : "--"
+            }),
+            el("span", { class: "bpm-unit", text: "BPM" })
+          ]),
+          el("div", { class: "bpm-sub" }, [
+            el("span", { id: "zone-badge", class: z.badge }, [
+              el("span", { class: "dot" }),
+              el("span", { id: "zone-badge-text", text: z.label })
+            ]),
+            el("span", { text: s.deviceName || t("未绑定活跃设备") })
+          ])
+        ]),
+        el("div", { class: "spark-wrap" }, [
+          el("div", { class: "spark-head" }, [
+            el("span", { text: t("实时心率曲线") }),
+            el("span", {
+              id: "sparkline-range",
+              text: sparkBuilt.geom.count
+                ? (t("区间") + " " + sparkBuilt.geom.minLabel + " – " + sparkBuilt.geom.maxLabel + " (" + sparkBuilt.geom.count + ")")
+                : t("等待波形样本")
+            })
+          ]),
+          el("div", { class: "spark-box" }, [sparkBuilt.svg])
+        ])
+      ]));
+
+      var hd = Number(s.highDurationSeconds || 0);
+      root.appendChild(el("div", { class: "stats" }, [
+        el("div", { class: "stat" }, [
+          el("div", { class: "stat-label", text: t("10 秒变化") }),
+          el("div", {
+            id: "stat-delta",
+            class: "stat-val" + (Number(s.delta10s || 0) >= Number(s.spikeDeltaThreshold || 15) ? " warn" : ""),
+            text: formatDelta(s.delta10s)
+          })
+        ]),
+        el("div", { class: "stat" }, [
+          el("div", { class: "stat-label", text: t("静息基线") }),
+          el("div", { id: "stat-baseline", class: "stat-val", text: (s.baselineBpm || 72) + " BPM" })
+        ]),
+        el("div", { class: "stat" }, [
+          el("div", { class: "stat-label", text: t("持续高心率") }),
+          el("div", {
+            id: "stat-high-dur",
+            class: "stat-val" + (hd >= Number(s.highSustainedSeconds || 15) ? " danger" : (hd > 0 ? " warn" : "")),
+            text: hd + "s"
+          })
+        ]),
+        el("div", { class: "stat" }, [
+          el("div", { class: "stat-label", text: t("最近样本") }),
+          el("div", { id: "stat-last-sample", class: "stat-val sm", text: formatTime(s.lastSampleAt) })
+        ])
+      ]));
+
+      var bleItems = devs.length
+        ? el("div", { class: "dev-list" }, devs.map(function (d) {
+            var isBound = s.boundDeviceId && s.boundDeviceId === d.deviceId;
+            var isConn = Boolean(s.connected && s.source === "ble" && isBound);
+            var subParts = [];
+            if (d.address) subParts.push(d.address);
+            if (d.rssi !== null && d.rssi !== undefined) subParts.push(d.rssi + " dBm");
+            subParts.push(d.paired ? t("已配对") : t("广播发现"));
+
+            return el("div", { class: "dev-item" }, [
+              el("div", { class: "dev-meta" }, [
+                el("span", { class: "dev-name", text: d.name }),
+                el("span", { class: "dev-sub", text: subParts.join(" · ") })
+              ]),
+              isConn
+                ? el("button", {
+                    type: "button",
+                    class: "btn sm",
+                    text: ui.busy === "disconnect" ? t("断开中…") : t("断开"),
+                    disabled: ui.busy === "disconnect" ? "disabled" : null,
+                    onclick: handleDisconnect
+                  })
+                : el("button", {
+                    type: "button",
+                    class: "btn sm primary",
+                    text: ui.busy === ("connect:" + d.deviceId) ? t("连接中…") : t("连接"),
+                    disabled: ui.busy === ("connect:" + d.deviceId) ? "disabled" : null,
+                    onclick: function () { handleConnect(d.deviceId); }
+                  })
+            ]);
+          }))
+        : el("div", {
+            class: "empty",
+            text: t("尚未扫描到蓝牙心率设备。点击右上角「扫描蓝牙」探测附近 0x180D 心率带或运动手表。")
+          });
+
+      root.appendChild(el("div", { class: "grid-2" }, [
+        el("div", { class: "panel" }, [
+          el("div", { class: "panel-head" }, [
+            el("span", { class: "panel-title", text: t("低功耗蓝牙心率设备") }),
+            (s.source === "ble" && s.connected) ? el("button", {
+              type: "button",
+              class: "btn sm",
+              text: t("断开当前设备"),
+              onclick: handleDisconnect
+            }) : null
+          ]),
+          bleItems
+        ]),
+        el("div", { class: "panel" }, [
+          el("div", { class: "panel-head" }, [
+            el("span", { class: "panel-title", text: t("基线校准与本机 HTTP 接入") })
+          ]),
+          el("div", { class: "row-inline" }, [
+            el("input", {
+              id: "input-baseline",
+              type: "number",
+              min: "40",
+              max: "130",
+              class: "input",
+              value: ui.baselineInput,
+              oninput: function (e) { ui.baselineInput = e.target.value; }
+            }),
+            el("button", {
+              id: "btn-set-baseline",
+              type: "button",
+              class: "btn sm",
+              text: t("设置基线"),
+              disabled: ui.busy === "baseline" ? "disabled" : null,
+              onclick: function () { handleSetBaseline(ui.baselineInput); }
+            }),
+            el("button", {
+              id: "btn-calib-now",
+              type: "button",
+              class: "btn sm primary",
+              text: t("使用当前校准"),
+              disabled: ui.busy === "baseline" ? "disabled" : null,
+              onclick: function () { handleSetBaseline(null); }
+            })
+          ]),
+          el("div", { class: "kv" }, [
+            el("div", null, [
+              document.createTextNode(t("本机接收地址") + "："),
+              el("code", { text: displayEndpoint(s.httpEndpoint) })
+            ]),
+            el("div", {
+              text: t("令牌校验") + "：" + (s.httpTokenConfigured ? t("已启用（Bearer / X-Token / ?token=）") : t("未设置（仅本机免令牌上报）"))
+            }),
+            el("div", {
+              text: t("触发阈值") + "：" + t("骤升") + " +" + (s.spikeDeltaThreshold || 15) + " BPM · " + t("高心率") + " ≥" + (s.highBpmThreshold || 125) + " BPM (" + (s.highSustainedSeconds || 15) + "s)"
+            })
+          ])
+        ])
+      ]));
+
+      if (ui.toast) {
+        root.appendChild(el("div", { class: "toast" + (ui.toastErr ? " error" : ""), text: ui.toast }));
+      }
+
+      if (focusId) {
+        var restored = document.getElementById(focusId);
+        if (restored) restored.focus();
+      }
+      reportSize();
+    } finally {
+      ui.isRendering = false;
+    }
+  }
+
+  function scheduleNextPoll() {
+    if (ui.pollTimer) { clearTimeout(ui.pollTimer); ui.pollTimer = null; }
+    ui.pollTimer = setTimeout(function () {
+      if (!document.hidden && !ui.busy && !isEditingField()) {
+        refreshStatus(true).then(scheduleNextPoll, scheduleNextPoll);
+      } else {
+        scheduleNextPoll();
+      }
+    }, 1500);
+  }
+
+  handlers["ui/notifications/host-context-changed"] = function (params) {
+    applyContext(params);
+    render();
+  };
+  handlers["ui/resource-teardown"] = function () {
+    if (ui.pollTimer) { clearTimeout(ui.pollTimer); ui.pollTimer = null; }
+    return {};
+  };
+
+  if (window.parent === window) {
+    root.textContent = t("这是一个 MCP App 页面，请在支持 MCP Apps 的宿主（如 Kotone）中打开。");
+    return;
+  }
+
+  request("ui/initialize", {
+    protocolVersion: PROTOCOL,
+    appInfo: { name: "kotone-plugin-heartrate", version: VERSION },
+    appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] }
+  }, 10000).then(function (init) {
+    applyContext(init && init.hostContext);
+    notify("ui/notifications/initialized", {});
+    render();
+    new ResizeObserver(reportSize).observe(document.documentElement);
+    refreshStatus(false);
+    scheduleNextPoll();
+  }, function () {
+    root.textContent = t("这是一个 MCP App 页面，请在支持 MCP Apps 的宿主（如 Kotone）中打开。");
+  });
+})();
+</script>
+</body>
+</html>

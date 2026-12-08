@@ -1,0 +1,44 @@
+[package]
+name = "kotone-plugin-heartrate"
+version = "0.2.0"
+description = "Kotone 插件：双通道实时心率感应（原生 WinRT BLE 心率带 GATT 0x180D/0x2A37 与本机 HTTP 接收），支持心率区间划分、骤升波动与持续高心率提醒"
+edition = "2021"
+rust-version = "1.88"
+license = "MIT"
+repository = "https://github.com/l1veIn/kotone-plugin-heartrate"
+publish = false
+
+# 独立仓库：空 workspace，避免被上层目录的 workspace 捕获
+[workspace]
+
+[[bin]]
+name = "kotone-plugin-heartrate"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "io-util", "sync", "time", "net"] }
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+    "Foundation",
+    "Foundation_Collections",
+    "Devices_Enumeration",
+    "Devices_Bluetooth",
+    "Devices_Bluetooth_Advertisement",
+    "Devices_Bluetooth_GenericAttributeProfile",
+    "Storage_Streams",
+] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

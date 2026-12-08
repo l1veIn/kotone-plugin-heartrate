@@ -1,0 +1,187 @@
+manifest_version = 2
+kotone = ">=0.2"
+bridge_api = 1
+id = "heartrate"
+name = "心率感应"
+version = "0.2.0"
+description = "双通道实时心率感应（Windows 原生低功耗蓝牙心率带 GATT 0x180D/0x2A37 与本机 HTTP 接收），追踪心率区间、骤升波动与持续高心率"
+activation = "always"
+
+[[tools]]
+name = "heartrate.status"
+title = "查看心率状态"
+description = "查看当前心率读数、区间分级、10 秒涨跌幅度、静息基线、持续高心率秒数、近期样本历史（Sparkline）及已扫描到的低功耗蓝牙设备列表。"
+effect = "read"
+visible_to = ["companion", "automation", "external", "page"]
+input_schema = { type = "object", additionalProperties = false, properties = {} }
+
+[[tools]]
+name = "heartrate.scan"
+title = "扫描蓝牙心率设备"
+description = "扫描附近提供标准蓝牙心率服务（UUID 0x180D）的低功耗蓝牙心率带与运动手表，并返回可用设备列表。"
+effect = "read"
+visible_to = ["companion", "automation", "external", "page"]
+input_schema = { type = "object", additionalProperties = false, properties = { durationMs = { type = "integer", minimum = 500, maximum = 15000, description = "扫描持续毫秒数（默认 3000，范围 500-15000）" } } }
+
+[[tools]]
+name = "heartrate.connect"
+title = "连接蓝牙心率设备"
+description = "连接并绑定指定的低功耗蓝牙心率设备（GATT 0x180D / 0x2A37），订阅实时心率通知并在开启自动连接时维持断线重连。"
+effect = "local"
+visible_to = ["companion", "automation", "external", "page"]
+input_schema = { type = "object", additionalProperties = false, required = ["deviceId"], properties = { deviceId = { type = "string", minLength = 1, maxLength = 512, description = "要连接的低功耗蓝牙设备 ID" } } }
+
+[[tools]]
+name = "heartrate.disconnect"
+title = "断开蓝牙心率设备"
+description = "断开当前已连接的低功耗蓝牙心率设备，并暂停后台自动重连循环，直到再次调用连接或修改设备设置。"
+effect = "local"
+visible_to = ["companion", "automation", "external", "page"]
+input_schema = { type = "object", additionalProperties = false, properties = {} }
+
+[[tools]]
+name = "heartrate.set_baseline"
+title = "校准静息基线心率"
+description = "设置静息基线心率（BPM，40-130）；省略 bpm 参数时使用当前心率读数或近期平静样本均值进行校准。"
+effect = "local"
+visible_to = ["companion", "automation", "external", "page"]
+input_schema = { type = "object", additionalProperties = false, properties = { bpm = { type = "integer", minimum = 40, maximum = 130, description = "目标静息基线心率（BPM，40-130）；留空时自动按当前心率校准" } } }
+
+[[events]]
+name = "heartrate.spike"
+label = "心率突然骤升"
+schema = { type = "object", properties = { bpm = { type = "integer", description = "触发时的实时心率（BPM）" }, delta10s = { type = "integer", description = "10 秒窗口内的心率涨幅（BPM）" }, baselineBpm = { type = "integer", description = "当前静息基线心率（BPM）" }, zone = { type = "string", description = "当前心率区间（calm / focused / adrenaline / high）" }, source = { type = "string", description = "心率数据来源（ble / http / apple-watch 等）" } }, required = ["bpm", "delta10s", "baselineBpm", "zone", "source"] }
+
+[[events]]
+name = "heartrate.high_sustained"
+label = "持续处于高心率"
+schema = { type = "object", properties = { bpm = { type = "integer", description = "当前实时心率（BPM）" }, durationSeconds = { type = "integer", description = "心率持续高于阈值的累计秒数（秒）" }, baselineBpm = { type = "integer", description = "当前静息基线心率（BPM）" }, zone = { type = "string", description = "当前心率区间（calm / focused / adrenaline / high）" }, source = { type = "string", description = "心率数据来源" } }, required = ["bpm", "durationSeconds", "baselineBpm", "zone", "source"] }
+
+[[events]]
+name = "heartrate.recovered"
+label = "心率已回落平复"
+schema = { type = "object", properties = { bpm = { type = "integer", description = "回落后的当前心率（BPM）" }, peakBpm = { type = "integer", description = "本轮高心率阶段记录到的峰值心率（BPM）" }, baselineBpm = { type = "integer", description = "当前静息基线心率（BPM）" }, source = { type = "string", description = "心率数据来源" } }, required = ["bpm", "peakBpm", "baselineBpm", "source"] }
+
+[state]
+schema = { type = "object", properties = { connected = { type = "boolean", description = "当前是否正在接收实时心率数据" }, source = { type = ["string", "null"], description = "当前活跃心率数据来源（如 ble、http、apple-watch），未连接时为 null" }, deviceName = { type = ["string", "null"], description = "当前蓝牙心率设备或转发端名称，未连接时为 null" }, bpm = { type = ["integer", "null"], description = "最新心率读数（BPM），尚无样本时为 null" }, baselineBpm = { type = "integer", description = "当前静息基线心率（BPM）" }, delta10s = { type = "integer", description = "最近 10 秒窗口的心率变化量（BPM）" }, zone = { type = "string", description = "当前心率区间（unknown / calm / focused / adrenaline / high）" }, highDurationSeconds = { type = "integer", description = "当前连续处于高心率阈值以上的持续时长（秒）" }, lastSampleAt = { type = ["string", "null"], description = "最近一次收到心率样本的时间（RFC3339），无样本时为 null" }, httpEndpoint = { type = ["string", "null"], description = "本机 HTTP 接收地址（例如 127.0.0.1:17830/bpm），未启用时为 null" }, lastError = { type = ["string", "null"], description = "最近一次蓝牙或本机 HTTP 监听报错信息，正常时为 null" } } }
+
+[[pages]]
+uri = "ui://heartrate/home"
+title = "心率感应"
+
+[settings]
+version = 1
+
+[[settings.groups]]
+id = "ble"
+label = "低功耗蓝牙心率带"
+
+[[settings.groups]]
+id = "http"
+label = "本机 HTTP 接收"
+
+[[settings.groups]]
+id = "signal"
+label = "心率区间与告警阈值"
+
+[[settings.fields]]
+id = "ble_device_id"
+type = "string"
+label = "绑定蓝牙设备 ID"
+description = "已绑定低功耗蓝牙心率带或运动手表的 Windows 设备 ID；留空表示未绑定，可在面板扫描后直接连接"
+default = ""
+common = false
+group = "ble"
+tags = ["蓝牙", "设备"]
+
+[[settings.fields]]
+id = "auto_connect"
+type = "boolean"
+label = "自动连接已绑定蓝牙设备"
+description = "开启后，在插件启动或蓝牙意外断线时按退避间隔自动重连已绑定的低功耗蓝牙心率设备"
+default = true
+group = "ble"
+tags = ["蓝牙", "自动重连"]
+
+[[settings.fields]]
+id = "http_enabled"
+type = "boolean"
+label = "启用本机 HTTP 接收"
+description = "仅在本机回环地址 127.0.0.1 启动轻量 HTTP 服务（POST /bpm），用于接收 Apple Watch 快捷指令、Pulsoid 或手表转发器上报的心率"
+default = true
+group = "http"
+tags = ["HTTP", "本机"]
+
+[[settings.fields]]
+id = "http_port"
+type = "number"
+label = "本机 HTTP 监听端口"
+description = "本机 HTTP 接收器绑定的 TCP 端口（127.0.0.1:<端口>），修改后自动重启监听"
+default = 17830
+min = 1024
+max = 65535
+group = "http"
+tags = ["端口", "HTTP"]
+
+[[settings.fields]]
+id = "http_token"
+type = "secret"
+label = "HTTP 访问令牌"
+description = "可选：保护本机 POST /bpm 接口的访问令牌；留空则允许本机免令牌上报，填写后需通过 Bearer、X-Token 或 ?token= 校验"
+group = "http"
+tags = ["令牌", "HTTP"]
+
+[[settings.fields]]
+id = "baseline_bpm"
+type = "number"
+label = "静息基线心率（BPM）"
+description = "划分平静、专注、肾上腺素与高心率区间的静息参考心率，调低会更敏感，调高会更宽松"
+default = 72
+min = 40
+max = 130
+group = "signal"
+tags = ["基线", "静息"]
+
+[[settings.fields]]
+id = "spike_delta_threshold"
+type = "number"
+label = "10 秒骤升阈值（BPM）"
+description = "10 秒窗口内心率涨幅达到或超过该数值时触发 heartrate.spike 事件"
+default = 15
+min = 5
+max = 60
+group = "signal"
+tags = ["骤升", "波动"]
+
+[[settings.fields]]
+id = "high_bpm_threshold"
+type = "number"
+label = "高心率阈值（BPM）"
+description = "心率达到或超过该阈值并持续设定秒数后判定为持续高心率"
+default = 125
+min = 80
+max = 210
+group = "signal"
+tags = ["高心率", "阈值"]
+
+[[settings.fields]]
+id = "high_sustained_seconds"
+type = "number"
+label = "持续高心率判定时长（秒）"
+description = "心率连续处于高心率阈值以上达到该秒数时触发 heartrate.high_sustained 事件"
+default = 15
+min = 3
+max = 300
+group = "signal"
+tags = ["持续", "时长"]
+
+[declares]
+network = ["127.0.0.1"]
+
+[[notices]]
+id = "ble-and-http-ingest"
+title = "纯用户态蓝牙 GATT 与本机 HTTP 接收说明"
+body = "本插件完全运行于用户态：通过 Windows 原生低功耗蓝牙 GATT 服务（0x180D / 0x2A37）直连心率带或运动手表，并可选在仅限本机的 127.0.0.1 地址启动轻量 HTTP 接收器（支持 Apple Watch 快捷指令、Pulsoid 或手机转发器上报 BPM）。不使用任何内核驱动，不读取游戏内存，也不注入任何进程。"
+
+[i18n]
+default = "zh-CN"
